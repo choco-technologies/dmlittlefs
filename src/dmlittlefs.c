@@ -90,7 +90,15 @@ dmod_dmfsi_dif_api_declaration( 1.0, dmlittlefs, dmfsi_context_t, _init, (const 
     int ret = lfs_mount(&ctx->lfs, &ctx->cfg);
     if (ret != 0)
     {
-        DMOD_LOG_ERROR("No littlefs on '%s' (error %d) - create one with mklittlefs\n", ctx->device, ret);
+        if (ret == LFS_ERR_CORRUPT)
+        {
+            /* A new chip, or a block device nobody made a file system on: expected, the user's next step is mklittlefs */
+            DMOD_LOG_WARN("No littlefs on '%s' (error %d) - create one with mklittlefs\n", ctx->device, ret);
+        }
+        else
+        {
+            DMOD_LOG_ERROR("Cannot mount littlefs from '%s' (error %d)\n", ctx->device, ret);
+        }
         context_destroy(ctx);
         return NULL;
     }
