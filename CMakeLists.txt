@@ -91,7 +91,7 @@ target_include_directories(${DMOD_MODULE_NAME}_if INTERFACE
 # dmfsi: the file system interface (DIF) implemented by dmlittlefs
 # dmdrvi: DMDRVI_IOCTL_BLOCK_GET_INFO / _ERASE, the geometry and erase of dmdevfs block nodes
 dmod_link_modules(${DMOD_MODULE_NAME}
-    dmfsi
+    dmfsi@>=1.3
     dmdrvi@>=2.0
 )
 
