@@ -158,6 +158,58 @@ dmod_dmfsi_dif_api_declaration( 2.0, dmlittlefs, int, _stat, (dmfsi_context_t ct
     return dmlittlefs_to_dmfsi(ret);
 }
 
+typedef struct
+{
+    uint8_t* seen;
+    lfs_size_t total;
+    lfs_size_t used;
+} allocation_map_t;
+
+static int count_block(void* data, lfs_block_t block)
+{
+    allocation_map_t* map = data;
+    if (block >= map->total)
+        return LFS_ERR_CORRUPT;
+
+    uint8_t* entry = &map->seen[block / 8];
+    uint8_t bit = (uint8_t)(1U << (block % 8));
+    if ((*entry & bit) == 0)
+    {
+        *entry |= bit;
+        ++map->used;
+    }
+    return 0;
+}
+
+dmod_dmfsi_dif_api_declaration( 1.0, dmlittlefs, int, _statfs, (dmfsi_context_t ctx, dmfsi_statfs_t* stat) )
+{
+    if (!dmlittlefs_context_valid(ctx) || stat == NULL)
+        return DMFSI_ERR_INVALID;
+
+    struct lfs_fsinfo info;
+    int result = lfs_fs_stat(&ctx->lfs, &info);
+    if (result != 0)
+        return dmlittlefs_to_dmfsi(result);
+
+    size_t bytes = info.block_count / 8 + (info.block_count % 8 != 0);
+    uint8_t* seen = Dmod_Malloc(bytes);
+    if (seen == NULL)
+        return DMFSI_ERR_GENERAL;
+    memset(seen, 0, bytes);
+    allocation_map_t map = { .seen = seen, .total = info.block_count };
+    result = lfs_fs_traverse(&ctx->lfs, count_block, &map);
+    Dmod_Free(seen);
+    if (result != 0)
+        return dmlittlefs_to_dmfsi(result);
+
+    *stat = (dmfsi_statfs_t){
+        .block_count = info.block_count,
+        .free_blocks = info.block_count - map.used,
+        .block_size = info.block_size,
+    };
+    return DMFSI_OK;
+}
+
 /* Removes files and empty directories (dmvfs routes rmdir here as well). */
 dmod_dmfsi_dif_api_declaration( 1.0, dmlittlefs, int, _unlink, (dmfsi_context_t ctx, const char* path) )
 {
